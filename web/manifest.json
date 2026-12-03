@@ -1,6 +1,6 @@
 {
-    "name": "scan_uts",
-    "short_name": "scan_uts",
+    "name": "ScanUTS",
+    "short_name": "ScanUTS",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
