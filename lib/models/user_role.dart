@@ -1,11 +1,16 @@
 enum UserRole {
-  employee,
+  guest,
   technician,
   administrator;
 
+  bool get canManageUsers => this == administrator;
+  bool get canManageRooms => this == administrator;
+  bool get canReviewIncidents => this == technician || this == administrator;
+  bool get canQuarantine => canReviewIncidents;
+
   String get label => switch (this) {
-    UserRole.employee => 'Empleado',
-    UserRole.technician => 'Técnico de soporte',
+    UserRole.guest => 'Invitado',
+    UserRole.technician => 'TÃ©cnico de soporte',
     UserRole.administrator => 'Administrador',
   };
 }

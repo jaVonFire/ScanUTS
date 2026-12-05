@@ -1,44 +1,50 @@
 # ScanUTS
 
-Aplicación Flutter para reportar y gestionar fallas de hardware y conectividad en salas de cómputo.
+Aplicación Flutter para reportar y gestionar fallas de hardware en salas de cómputo, con Supabase Auth, PostgreSQL y Realtime.
 
-## Estado actual
+## Ejecutar
 
-La app tiene una base MVC y un flujo funcional de demostración para consultar el mapa de una sala, seleccionar computador y componente, registrar un reporte y administrarlo desde una bandeja técnica. Los datos de esta versión se conservan solo mientras el proceso está abierto; todavía no se conectan a una base de datos.
-
-## Arquitectura
-
-- `models/`: salas, mesas, puestos, componentes, incidencias, usuarios y roles.
-- `views/`: pantallas de empleado y soporte.
-- `controllers/`: estado de pantalla y reglas de aplicación; notifica cambios a las vistas.
-- `repositories/`: contrato de acceso a datos y repositorio local de demostración. Una implementación de Supabase puede reemplazarlo sin acoplar el backend a las pantallas.
-- `services/`: utilidades de QR, preferencias persistentes y contrato de autenticación.
-- `widgets/`: elementos reutilizables de interfaz.
-- `app/`: configuración global, tema claro y oscuro.
-
-## Ejecutar en desarrollo
-
-Requiere Flutter 3.44.0 o superior y Dart 3.13.5 o superior.
+Requiere Flutter 3.44 o superior y Dart 3.13.5 o superior.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-La cámara requiere permiso para leer códigos QR. En iOS la descripción del permiso está configurada en `ios/Runner/Info.plist`.
+La URL y clave pública del proyecto están en `lib/core/config/supabase_config.dart`. Se pueden reemplazar mediante `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` con `--dart-define`. No son contraseñas de usuarios ni conceden permisos administrativos: la autorización depende de Auth y RLS. No incorporar claves secretas de Supabase al cliente.
 
-## Modo de demostración
+## Configuración del servidor
 
-El repositorio `DemoScanUtsRepository` carga una sala de ejemplo con exactamente dos filas de mesas y códigos de computador de cuatro dígitos. Los cambios no se sincronizan ni sobreviven al cierre de la app. El QR de la sala usa un token aleatorio temporal, por lo que puede cambiar en cada inicio.
+El ajuste SQL y el callback móvil fueron confirmados por el usuario. Las comprobaciones públicas reales del SDK pasaron sin crear datos. Queda validar desde un dispositivo el ingreso de las cuentas, el guardado de mapas y el envío de invitaciones por correo.
 
-El editor de salas de demostración permite cambiar el número de mesas de cada fila y configurar de 0 a 5 puestos por mesa. Antes de guardar valida el código alfanumérico de la sala, los códigos de computador de cuatro dígitos y que no se repitan.
 
-El contrato del repositorio requiere que una futura implementación remota guarde de forma atómica la incidencia, el historial y el estado del componente afectado.
+El esquema inicial ya preparado está en `supabase/scanuts_schema.sql`. Si el proyecto ya lo tiene aplicado, **no volver a ejecutar ese esquema inicial**. Ejecutar el ajuste `supabase/scanuts_connection_update.sql` para habilitar el contrato remoto actual. Los pasos de despliegue y autenticación móvil están en `supabase/CONNECT.md`.
 
-## Conexión futura a la nube
+El ajuste mantiene perfiles y datos. Añade guardado transaccional del mapa, confirmación pública de reportes, archivado de puestos con historial y control de revisión para evitar sobrescribir mapas modificados desde otro dispositivo.
 
-El documento de requisitos propone una base de datos en la nube y menciona Supabase como alternativa para el MVP. Aún no existe un proyecto Supabase configurado. Antes de usar la app con datos reales se debe implementar el repositorio remoto, definir el esquema, habilitar políticas de acceso por rol y validar el flujo anónimo de reporte mediante token QR. No se deben agregar claves privadas al código Flutter.
+## Flujo y permisos
 
-## Paquetes externos
+- Invitado: escanea un QR y reporta fallas de Monitor, Teclado o Mouse sin cuenta. Recibe solo el mapa autorizado y una referencia de su reporte.
+- Técnico: revisa mapas, se asigna reportes y gestiona estados, escalamiento y cuarentena por componente.
+- Administrador: además edita salas y puestos, rota QR, ve el resumen de recursos y puede invitar usuarios mediante la Edge Function configurada (`swift-processor` en este proyecto).
 
-Las dependencias de Flutter/Dart de esta base provienen de pub.dev: `mobile_scanner`, `qr_flutter` y `shared_preferences`.
+Las cuentas se validan contra Supabase Auth y sus permisos se leen desde `profiles`. No existen credenciales de demostración en el flujo principal. Los datos de prueba están exclusivamente en `test/support/`.
+
+## Arquitectura y sincronización
+
+Se mantiene MVC: `models`, `controllers`, `repositories`, `services`, `views` y `widgets`. `SupabaseScanUtsRepository` transforma datos remotos sin enviar fechas o identidades de auditoría del cliente como autoridad. Las RPC guardan incidencia, historial y componente en una transacción.
+
+`SupabaseSyncService` escucha cambios de PostgreSQL para soporte, refresca la información al volver a la app y realiza una consulta de respaldo cada 15 segundos. El invitado refresca únicamente su mapa mediante el token del QR, sin suscripciones a datos internos. Los perfiles se revalidan periódicamente; las políticas RLS siguen siendo la autoridad del servidor.
+
+Las fechas se guardan en UTC y se muestran como fecha y HH:mm de Bogotá. La app necesita conexión para leer y escribir; no simula guardados sin red ni agrega datos ficticios si el servidor falla.
+
+## Verificación
+
+```sh
+flutter analyze
+flutter test
+```
+
+Las pruebas cubren tamaños de pantalla, roles, cuarentena, fechas de Bogotá y el contrato HTTP del repositorio. Las pruebas de contrato usan respuestas controladas en `test/`; no crean datos ni usuarios en el proyecto remoto. La verificación de acceso real con contraseña se realiza desde la app, sin compartir contraseñas en el chat.
+
+Las dependencias de la aplicación se obtienen de pub.dev: `supabase_flutter`, `mobile_scanner`, `qr_flutter`, `shared_preferences` y `share_plus`.

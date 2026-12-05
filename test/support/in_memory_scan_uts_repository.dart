@@ -1,19 +1,19 @@
-import '../models/component_status.dart';
-import '../models/equipment_component.dart';
-import '../models/failure_category.dart';
-import '../models/incident.dart';
-import '../models/incident_history_entry.dart';
-import '../models/incident_status.dart';
-import '../models/room.dart';
-import '../models/room_table.dart';
-import '../models/workstation.dart';
-import '../services/qr_code_service.dart';
-import 'scan_uts_repository.dart';
+import 'package:scan_uts/models/component_status.dart';
+import 'package:scan_uts/models/equipment_component.dart';
+import 'package:scan_uts/models/failure_category.dart';
+import 'package:scan_uts/models/incident.dart';
+import 'package:scan_uts/models/incident_history_entry.dart';
+import 'package:scan_uts/models/incident_status.dart';
+import 'package:scan_uts/models/room.dart';
+import 'package:scan_uts/models/room_table.dart';
+import 'package:scan_uts/models/workstation.dart';
+import 'package:scan_uts/services/qr_code_service.dart';
+import 'package:scan_uts/repositories/scan_uts_repository.dart';
 
 /// In-memory data for development. It is intentionally marked as demo data;
 /// changes disappear when the app process is restarted.
-class DemoScanUtsRepository implements ScanUtsRepository {
-  DemoScanUtsRepository() {
+class InMemoryScanUtsRepository implements ScanUtsRepository {
+  InMemoryScanUtsRepository() {
     final room = _buildDemoRoom();
     _rooms = [room];
     _incidents = [_buildDemoIncident(room)];
@@ -26,8 +26,18 @@ class DemoScanUtsRepository implements ScanUtsRepository {
   Future<List<Room>> fetchRooms() async => List.unmodifiable(_rooms);
 
   @override
-  Future<void> createRoom(Room room) async {
+  Future<Room> createRoom(Room room) async {
     _rooms = [..._rooms, room];
+    return room;
+  }
+
+  @override
+  Future<Room> updateRoom(Room room) async {
+    if (!_rooms.any((item) => item.id == room.id)) {
+      throw StateError('No se encontró la sala que deseas actualizar.');
+    }
+    _rooms = _rooms.map((item) => item.id == room.id ? room : item).toList();
+    return room;
   }
 
   @override
@@ -35,7 +45,10 @@ class DemoScanUtsRepository implements ScanUtsRepository {
       List.unmodifiable(_incidents);
 
   @override
-  Future<void> createIncident(Incident incident) async {
+  Future<Incident> createIncident(
+    Incident incident, {
+    required String roomToken,
+  }) async {
     _incidents = [incident, ..._incidents];
     _replaceComponentStatus(
       roomId: incident.roomId,
@@ -43,19 +56,26 @@ class DemoScanUtsRepository implements ScanUtsRepository {
       component: incident.component,
       status: ComponentStatus.issueReported,
     );
+    return incident;
   }
 
   @override
-  Future<void> updateIncident(Incident incident) async {
+  Future<Incident> updateIncident(
+    Incident incident, {
+    required String action,
+    String? reason,
+  }) async {
     _incidents = _incidents
         .map((item) => item.id == incident.id ? incident : item)
         .toList();
+    return incident;
   }
 
   @override
-  Future<void> recordComponentStatusChange({
+  Future<Incident> recordComponentStatusChange({
     required Incident incident,
     required ComponentStatus status,
+    required String reason,
   }) async {
     _incidents = _incidents
         .map((item) => item.id == incident.id ? incident : item)
@@ -66,6 +86,22 @@ class DemoScanUtsRepository implements ScanUtsRepository {
       component: incident.component,
       status: status,
     );
+    return incident;
+  }
+
+  @override
+  Future<Room> rotateRoomQr(String roomId) => updateRoom(
+    _rooms
+        .firstWhere((r) => r.id == roomId)
+        .withQrToken(QrCodeService.createSecureToken()),
+  );
+
+  @override
+  Future<Room?> fetchRoomByToken(String token) async {
+    for (final room in _rooms) {
+      if (room.qrToken == token) return room;
+    }
+    return null;
   }
 
   void _replaceComponentStatus({
@@ -97,13 +133,13 @@ class DemoScanUtsRepository implements ScanUtsRepository {
 
     return Room(
       id: 'room-lab-a101',
-      code: 'LAB-A101',
+      code: 'A101',
       name: 'Sala A-101',
       qrToken: QrCodeService.createSecureToken(),
-      firstRowTables: [
+      firstColumnTables: [
         RoomTable(
-          id: 'a101-r1-t1',
-          rowNumber: 1,
+          id: 'a101-c1-t1',
+          columnNumber: 1,
           number: 1,
           workstations: [
             issueWorkstation,
@@ -111,8 +147,8 @@ class DemoScanUtsRepository implements ScanUtsRepository {
           ],
         ),
         RoomTable(
-          id: 'a101-r1-t2',
-          rowNumber: 1,
+          id: 'a101-c1-t2',
+          columnNumber: 1,
           number: 2,
           workstations: [
             Workstation(id: 'pc-1408', computerCode: '1408'),
@@ -120,10 +156,10 @@ class DemoScanUtsRepository implements ScanUtsRepository {
           ],
         ),
       ],
-      secondRowTables: [
+      secondColumnTables: [
         RoomTable(
-          id: 'a101-r2-t1',
-          rowNumber: 2,
+          id: 'a101-c2-t1',
+          columnNumber: 2,
           number: 1,
           workstations: [
             Workstation(id: 'pc-1410', computerCode: '1410'),
@@ -131,8 +167,8 @@ class DemoScanUtsRepository implements ScanUtsRepository {
           ],
         ),
         RoomTable(
-          id: 'a101-r2-t2',
-          rowNumber: 2,
+          id: 'a101-c2-t2',
+          columnNumber: 2,
           number: 2,
           workstations: const [],
         ),
@@ -147,7 +183,7 @@ class DemoScanUtsRepository implements ScanUtsRepository {
       roomId: room.id,
       roomCode: room.code,
       roomName: room.name,
-      rowNumber: 1,
+      columnNumber: 1,
       tableNumber: 1,
       workstationId: 'pc-1406',
       computerCode: '1406',

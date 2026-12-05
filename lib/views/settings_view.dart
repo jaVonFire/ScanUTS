@@ -53,11 +53,9 @@ class SettingsView extends StatelessWidget {
               const ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.cloud_off_outlined),
-                title: Text('Datos locales de demostración'),
+                title: Text('Datos sincronizados'),
                 subtitle: Text(
-                  'Las salas y los reportes se guardan en memoria mientras la '
-                  'app está abierta. La sincronización en la nube aún no está '
-                  'conectada.',
+                  'Las salas y reportes se guardan en Supabase. Necesitas conexión para consultarlos y registrar cambios.',
                 ),
               ),
             ],

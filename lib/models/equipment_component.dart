@@ -1,20 +1,22 @@
 enum EquipmentComponent {
-  computer,
+  monitor,
   keyboard,
   mouse,
-  internet;
+  computer;
+
+  static const guestReportComponents = [monitor, keyboard, mouse];
 
   String get label => switch (this) {
-    EquipmentComponent.computer => 'Computador',
+    EquipmentComponent.monitor => 'Monitor',
     EquipmentComponent.keyboard => 'Teclado',
     EquipmentComponent.mouse => 'Mouse',
-    EquipmentComponent.internet => 'Internet',
+    EquipmentComponent.computer => 'Computador',
   };
 
   String get description => switch (this) {
-    EquipmentComponent.computer => 'Equipo y hardware',
+    EquipmentComponent.monitor => 'Pantalla y conexiones de video',
     EquipmentComponent.keyboard => 'Teclas y conexión',
     EquipmentComponent.mouse => 'Botones y movimiento',
-    EquipmentComponent.internet => 'Conectividad de red',
+    EquipmentComponent.computer => 'CPU, torre y hardware interno',
   };
 }

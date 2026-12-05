@@ -3,7 +3,7 @@ import 'workstation.dart';
 class RoomTable {
   RoomTable({
     required this.id,
-    required this.rowNumber,
+    required this.columnNumber,
     required this.number,
     required List<Workstation> workstations,
   }) : workstations = List.unmodifiable(workstations) {
@@ -13,17 +13,43 @@ class RoomTable {
   }
 
   final String id;
-  final int rowNumber;
+  final int columnNumber;
   final int number;
   final List<Workstation> workstations;
 
   RoomTable withWorkstation(Workstation workstation) {
+    if (!workstations.any((item) => item.id == workstation.id)) {
+      throw StateError('No se encontró el puesto que deseas editar.');
+    }
     return RoomTable(
       id: id,
-      rowNumber: rowNumber,
+      columnNumber: columnNumber,
       number: number,
       workstations: workstations
           .map((item) => item.id == workstation.id ? workstation : item)
+          .toList(),
+    );
+  }
+
+  RoomTable withAddedWorkstation(Workstation workstation) {
+    return RoomTable(
+      id: id,
+      columnNumber: columnNumber,
+      number: number,
+      workstations: [...workstations, workstation],
+    );
+  }
+
+  RoomTable withoutWorkstation(String workstationId) {
+    if (!workstations.any((item) => item.id == workstationId)) {
+      throw StateError('No se encontró el puesto que deseas eliminar.');
+    }
+    return RoomTable(
+      id: id,
+      columnNumber: columnNumber,
+      number: number,
+      workstations: workstations
+          .where((item) => item.id != workstationId)
           .toList(),
     );
   }

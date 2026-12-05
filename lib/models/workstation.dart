@@ -22,8 +22,26 @@ class Workstation {
   final String computerCode;
   final Map<EquipmentComponent, ComponentStatus> componentStatuses;
 
+  bool get isQuarantined => EquipmentComponent.values.any(
+    (component) => statusFor(component) == ComponentStatus.quarantined,
+  );
+
+  bool get hasActiveFailure => EquipmentComponent.values.any(
+    (component) =>
+        statusFor(component) == ComponentStatus.issueReported ||
+        statusFor(component) == ComponentStatus.underReview,
+  );
+
   ComponentStatus statusFor(EquipmentComponent component) {
     return componentStatuses[component] ?? ComponentStatus.operational;
+  }
+
+  Workstation withComputerCode(String code) {
+    return Workstation(
+      id: id,
+      computerCode: code,
+      componentStatuses: componentStatuses,
+    );
   }
 
   Workstation withComponentStatus(

@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemePreferencesService {
   static const _themeModeKey = 'scan_uts_theme_mode';
-  final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+  late final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
 
   Future<ThemeMode> loadThemeMode() async {
     try {

@@ -20,7 +20,7 @@ class ComponentCard extends StatelessWidget {
     EquipmentComponent.computer => Icons.computer_outlined,
     EquipmentComponent.keyboard => Icons.keyboard_outlined,
     EquipmentComponent.mouse => Icons.mouse_outlined,
-    EquipmentComponent.internet => Icons.wifi,
+    EquipmentComponent.monitor => Icons.monitor_outlined,
   };
 
   @override
@@ -32,14 +32,38 @@ class ComponentCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(_icon, size: 28),
-              const SizedBox(height: 12),
-              Text(
-                component.label,
-                style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      _icon,
+                      size: 26,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      component.label,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ),
+              const SizedBox(height: 8),
               const SizedBox(height: 4),
               Text(
                 component.description,
@@ -47,11 +71,6 @@ class ComponentCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               StatusBadge.forComponent(context, status),
-              const Spacer(),
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Icon(Icons.chevron_right),
-              ),
             ],
           ),
         ),

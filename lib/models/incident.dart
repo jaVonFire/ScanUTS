@@ -9,7 +9,7 @@ class Incident {
     required this.roomId,
     required this.roomCode,
     required this.roomName,
-    required this.rowNumber,
+    required this.columnNumber,
     required this.tableNumber,
     required this.workstationId,
     required this.computerCode,
@@ -22,13 +22,14 @@ class Incident {
     required this.history,
     this.assignedTechnicianId,
     this.assignedTechnicianName,
+    this.escalatedToAdministrator = false,
   });
 
   final String id;
   final String roomId;
   final String roomCode;
   final String roomName;
-  final int rowNumber;
+  final int columnNumber;
   final int tableNumber;
   final String workstationId;
   final String computerCode;
@@ -40,34 +41,40 @@ class Incident {
   final IncidentStatus status;
   final String? assignedTechnicianId;
   final String? assignedTechnicianName;
+  final bool escalatedToAdministrator;
   final List<IncidentHistoryEntry> history;
 
   Incident copyWith({
+    String? id,
+    DateTime? createdAt,
     DateTime? updatedAt,
     IncidentStatus? status,
     String? assignedTechnicianId,
     String? assignedTechnicianName,
     List<IncidentHistoryEntry>? history,
+    bool? escalatedToAdministrator,
   }) {
     return Incident(
-      id: id,
+      id: id ?? this.id,
       roomId: roomId,
       roomCode: roomCode,
       roomName: roomName,
-      rowNumber: rowNumber,
+      columnNumber: columnNumber,
       tableNumber: tableNumber,
       workstationId: workstationId,
       computerCode: computerCode,
       component: component,
       category: category,
       description: description,
-      createdAt: createdAt,
+      createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       status: status ?? this.status,
       assignedTechnicianId: assignedTechnicianId ?? this.assignedTechnicianId,
       assignedTechnicianName:
           assignedTechnicianName ?? this.assignedTechnicianName,
       history: List.unmodifiable(history ?? this.history),
+      escalatedToAdministrator:
+          escalatedToAdministrator ?? this.escalatedToAdministrator,
     );
   }
 }

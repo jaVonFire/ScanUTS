@@ -20,9 +20,17 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 48, color: colors.primary),
+          CircleAvatar(
+            radius: 36,
+            backgroundColor: colors.primaryContainer,
+            child: Icon(icon, size: 32, color: colors.onPrimaryContainer),
+          ),
           const SizedBox(height: 16),
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           Text(message, textAlign: TextAlign.center),
         ],

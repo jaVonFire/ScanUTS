@@ -1,0 +1,4 @@
+# The function also validates JWT and administrator membership in its own code.
+[functions.swift-processor]
+entrypoint = "./functions/invite-user/index.ts"
+verify_jwt = true

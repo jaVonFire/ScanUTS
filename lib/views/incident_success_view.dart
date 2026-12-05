@@ -1,24 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../controllers/incident_controller.dart';
-import '../controllers/room_controller.dart';
 import '../models/incident.dart';
 import '../models/incident_status.dart';
 import '../utils/date_time_formatter.dart';
 import '../widgets/status_badge.dart';
-import 'support_home_view.dart';
 
 class IncidentSuccessView extends StatelessWidget {
-  const IncidentSuccessView({
-    required this.incident,
-    required this.roomController,
-    required this.incidentController,
-    super.key,
-  });
+  const IncidentSuccessView({required this.incident, super.key});
 
   final Incident incident;
-  final RoomController roomController;
-  final IncidentController incidentController;
 
   @override
   Widget build(BuildContext context) {
@@ -43,13 +33,12 @@ class IncidentSuccessView extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'Reporte guardado en la demo',
+                  'Reporte enviado',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Este registro está disponible en la bandeja de soporte '
-                  'mientras la app siga abierta. Conserva el número de referencia.',
+                  'Soporte recibirá tu reporte. Conserva el número de referencia.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -66,7 +55,7 @@ class IncidentSuccessView extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          '${incident.roomCode} · Fila ${incident.rowNumber} · '
+                          '${incident.roomCode} · Fila ${incident.columnNumber} · '
                           'Mesa ${incident.tableNumber} · '
                           'PC ${incident.computerCode}',
                         ),
@@ -93,24 +82,9 @@ class IncidentSuccessView extends StatelessWidget {
                   icon: const Icon(Icons.home_outlined),
                   label: const Text('Volver al inicio'),
                 ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(
-                        builder: (_) => SupportHomeView(
-                          roomController: roomController,
-                          incidentController: incidentController,
-                        ),
-                      ),
-                      (route) => route.isFirst,
-                    );
-                  },
-                  child: const Text('Ver el reporte en soporte (demo)'),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 Text(
-                  'Modo demostración: los datos no se sincronizan con un servidor.',
+                  'El reporte quedó registrado para su atención.',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

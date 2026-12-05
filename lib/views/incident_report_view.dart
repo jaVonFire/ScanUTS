@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../controllers/incident_controller.dart';
 import '../controllers/room_controller.dart';
 import '../models/equipment_component.dart';
+import '../models/component_status.dart';
 import '../models/failure_category.dart';
 import '../models/room.dart';
 import '../models/room_table.dart';
 import '../models/workstation.dart';
+import '../services/auth_service.dart';
 import 'incident_success_view.dart';
 
 class IncidentReportView extends StatefulWidget {
@@ -14,7 +16,8 @@ class IncidentReportView extends StatefulWidget {
     required this.room,
     required this.table,
     required this.workstation,
-    required this.component,
+    this.component,
+    this.authService,
     required this.incidentController,
     required this.roomController,
     super.key,
@@ -23,7 +26,8 @@ class IncidentReportView extends StatefulWidget {
   final Room room;
   final RoomTable table;
   final Workstation workstation;
-  final EquipmentComponent component;
+  final EquipmentComponent? component;
+  final AuthService? authService;
   final IncidentController incidentController;
   final RoomController roomController;
 
@@ -34,7 +38,21 @@ class IncidentReportView extends StatefulWidget {
 class _IncidentReportViewState extends State<IncidentReportView> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionController = TextEditingController();
+  EquipmentComponent? _selectedComponent;
   FailureCategory? _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedComponent = _allowedComponents.contains(widget.component)
+        ? widget.component
+        : null;
+  }
+
+  List<EquipmentComponent> get _allowedComponents =>
+      widget.authService?.canReviewIncidents == true
+      ? EquipmentComponent.values
+      : EquipmentComponent.guestReportComponents;
   bool _isSubmitting = false;
 
   @override
@@ -44,7 +62,7 @@ class _IncidentReportViewState extends State<IncidentReportView> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
     final category = _selectedCategory;
     if (category == null) return;
 
@@ -54,18 +72,14 @@ class _IncidentReportViewState extends State<IncidentReportView> {
         room: widget.room,
         table: widget.table,
         workstation: widget.workstation,
-        component: widget.component,
+        component: _selectedComponent!,
         category: category,
         description: _descriptionController.text,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => IncidentSuccessView(
-            incident: incident,
-            roomController: widget.roomController,
-            incidentController: widget.incidentController,
-          ),
+          builder: (_) => IncidentSuccessView(incident: incident),
         ),
       );
     } catch (error) {
@@ -80,7 +94,10 @@ class _IncidentReportViewState extends State<IncidentReportView> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = FailureCategory.forComponent(widget.component);
+    final component = _selectedComponent;
+    final categories = component == null
+        ? <FailureCategory>[]
+        : FailureCategory.forComponent(component);
     return Scaffold(
       appBar: AppBar(title: const Text('Reportar falla')),
       body: Form(
@@ -92,23 +109,80 @@ class _IncidentReportViewState extends State<IncidentReportView> {
               child: ListTile(
                 leading: const Icon(Icons.computer_outlined),
                 title: Text(
-                  '${widget.room.code} · Fila ${widget.table.rowNumber} · '
+                  '${widget.room.code} · Fila ${widget.table.columnNumber} · '
                   'Mesa ${widget.table.number}',
                 ),
-                subtitle: Text(
-                  'Computador ${widget.workstation.computerCode} · '
-                  '${widget.component.label}',
-                ),
+                subtitle: const Text('Reporte de hardware'),
+              ),
+            ),
+            const SizedBox(height: 22),
+            TextFormField(
+              initialValue: widget.workstation.computerCode,
+              readOnly: true,
+              enableInteractiveSelection: false,
+              decoration: const InputDecoration(
+                labelText: 'Código del computador',
+                helperText:
+                    'Se completa automáticamente desde el puesto elegido.',
+                prefixIcon: Icon(Icons.computer_outlined),
               ),
             ),
             const SizedBox(height: 22),
             Text(
-              'Describe el problema',
+              '1. Selecciona el componente',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<EquipmentComponent>(
+              itemHeight: null,
+              initialValue: _selectedComponent,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Componente afectado',
+              ),
+              items: [
+                for (final item in _allowedComponents)
+                  DropdownMenuItem(
+                    value: item,
+                    enabled:
+                        widget.workstation.statusFor(item) !=
+                        ComponentStatus.quarantined,
+                    child: Text(
+                      widget.workstation.statusFor(item) ==
+                              ComponentStatus.quarantined
+                          ? '${item.label} · En cuarentena'
+                          : item.label,
+                    ),
+                  ),
+              ],
+              validator: (value) =>
+                  value == null ? 'Selecciona un componente.' : null,
+              onChanged: _isSubmitting
+                  ? null
+                  : (value) => setState(() {
+                      _selectedComponent = value;
+                      _selectedCategory = null;
+                    }),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              '2. Describe la falla',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<FailureCategory>(
+              key: ValueKey(component),
               initialValue: _selectedCategory,
+              itemHeight: null,
+              selectedItemBuilder: (context) => [
+                for (final item in categories)
+                  Text(
+                    item.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Tipo de falla',
                 prefixIcon: Icon(Icons.report_problem_outlined),
@@ -117,16 +191,31 @@ class _IncidentReportViewState extends State<IncidentReportView> {
                 for (final category in categories)
                   DropdownMenuItem(
                     value: category,
-                    child: Text(category.label),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(category.label),
+                    ),
                   ),
               ],
               validator: (value) =>
                   value == null ? 'Selecciona el tipo de falla.' : null,
-              onChanged: (value) => setState(() => _selectedCategory = value),
+              onChanged: component == null || _isSubmitting
+                  ? null
+                  : (value) => setState(() => _selectedCategory = value),
             ),
+            if (_selectedCategory != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_selectedCategory!.label),
+              ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _descriptionController,
+              validator: (value) =>
+                  _selectedCategory?.name.endsWith('OtherHardware') == true &&
+                      (value?.trim().isEmpty ?? true)
+                  ? 'Describe la falla para esta categoría.'
+                  : null,
               maxLength: 500,
               maxLines: 5,
               textCapitalization: TextCapitalization.sentences,
@@ -149,7 +238,7 @@ class _IncidentReportViewState extends State<IncidentReportView> {
             ),
             const SizedBox(height: 10),
             Text(
-              'En esta versión el reporte se guarda en memoria de demostración.',
+              'El reporte se enviará al equipo de soporte de la sala.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

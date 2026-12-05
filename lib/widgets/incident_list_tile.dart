@@ -26,25 +26,42 @@ class IncidentListTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'PC ${incident.computerCode}',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                      ),
+                  Text(
+                    'PC ${incident.computerCode}',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
                     ),
                   ),
                   StatusBadge.forIncident(context, incident.status),
                 ],
               ),
               const SizedBox(height: 6),
+              if (incident.escalatedToAdministrator)
+                Text(
+                  'Requiere revisión del administrador',
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: colors.error),
+                ),
               Text(
-                '${incident.roomCode} · Fila ${incident.rowNumber} · '
+                '${incident.roomName} (${incident.roomCode}) · '
+                'Fila ${incident.columnNumber} · '
                 'Mesa ${incident.tableNumber} · '
                 '${incident.component.label}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                incident.description.trim().isEmpty
+                    ? 'Sin descripción adicional'
+                    : incident.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 4),
@@ -54,25 +71,41 @@ class IncidentListTile extends StatelessWidget {
                     ?.copyWith(color: colors.onSurfaceVariant),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(
-                    Icons.schedule,
-                    size: 16,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(child: Text(formatDateTime(incident.createdAt))),
-                  if (incident.assignedTechnicianName != null) ...[
-                    const Icon(Icons.person_outline, size: 16),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        incident.assignedTechnicianName!,
-                        overflow: TextOverflow.ellipsis,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.schedule,
+                        size: 16,
+                        color: colors.onSurfaceVariant,
                       ),
-                    ),
-                  ] else
+                      const SizedBox(width: 5),
+                      Flexible(child: Text(formatDateTime(incident.createdAt))),
+                    ],
+                  ),
+                  if (incident.assignedTechnicianName != null)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.person_outline, size: 16),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              incident.assignedTechnicianName!,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
                     Text(
                       'Sin asignar',
                       style: Theme.of(context).textTheme.labelMedium

@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/session_scope.dart';
+
 import '../controllers/incident_controller.dart';
 import '../controllers/room_controller.dart';
 import '../models/component_status.dart';
 import '../models/incident.dart';
 import '../models/incident_status.dart';
+import '../services/auth_service.dart';
+import '../widgets/error_state.dart';
 import '../utils/date_time_formatter.dart';
 import '../widgets/status_badge.dart';
+import '../widgets/maintenance_reason_dialog.dart';
 
 class IncidentDetailView extends StatelessWidget {
   const IncidentDetailView({
     required this.incidentId,
     required this.incidentController,
     required this.roomController,
+    required this.authService,
     super.key,
   });
 
   final String incidentId;
   final IncidentController incidentController;
   final RoomController roomController;
+  final AuthService authService;
 
   Future<bool> _confirm(
     BuildContext context, {
@@ -77,27 +84,31 @@ class IncidentDetailView extends StatelessWidget {
     Incident incident,
     ComponentStatus currentStatus,
   ) async {
-    final nextStatus = currentStatus == ComponentStatus.outOfService
+    final nextStatus = currentStatus == ComponentStatus.quarantined
         ? ComponentStatus.operational
-        : ComponentStatus.outOfService;
-    final confirmed = await _confirm(
+        : ComponentStatus.quarantined;
+    final reason = await requestMaintenanceReason(
       context,
-      title: nextStatus == ComponentStatus.outOfService
-          ? 'Dar de baja el componente'
+      title: nextStatus == ComponentStatus.quarantined
+          ? 'Poner componente en cuarentena'
           : 'Reactivar el componente',
-      message: nextStatus == ComponentStatus.outOfService
+      message: nextStatus == ComponentStatus.quarantined
           ? 'El ${incident.component.label.toLowerCase()} del PC '
-                '${incident.computerCode} quedará fuera de servicio.'
+                '${incident.computerCode} quedará en cuarentena y se excluirá del resumen de recursos activos.'
           : 'El ${incident.component.label.toLowerCase()} del PC '
                 '${incident.computerCode} volverá a estar operativo.',
-      action: nextStatus == ComponentStatus.outOfService
-          ? 'Dar de baja'
+      action: nextStatus == ComponentStatus.quarantined
+          ? 'Confirmar cuarentena'
           : 'Reactivar',
     );
-    if (!confirmed) return;
+    if (reason == null) return;
 
     try {
-      await incidentController.setComponentStatus(incident, nextStatus);
+      await incidentController.setComponentStatus(
+        incident,
+        nextStatus,
+        reason: reason,
+      );
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -111,11 +122,27 @@ class IncidentDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    SessionScope.observe(context);
+    if (!authService.canReviewIncidents) {
+      return const Scaffold(
+        body: Center(child: Text('Inicia sesión para consultar incidencias.')),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Detalle de incidencia')),
       body: ListenableBuilder(
         listenable: incidentController,
         builder: (context, _) {
+          if (incidentController.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (incidentController.loadError case final error?) {
+            return ErrorState(
+              title: 'No se pudo cargar la incidencia',
+              message: error,
+              onRetry: incidentController.load,
+            );
+          }
           final incident = incidentController.incidentById(incidentId);
           if (incident == null) {
             return const Center(child: Text('No se encontró la incidencia.'));
@@ -132,14 +159,15 @@ class IncidentDetailView extends StatelessWidget {
               return ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'PC ${incident.computerCode}',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                      Text(
+                        'PC ${incident.computerCode}',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       StatusBadge.forIncident(context, incident.status),
                     ],
@@ -147,7 +175,7 @@ class IncidentDetailView extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     '${incident.roomName} · ${incident.roomCode} · '
-                    'Fila ${incident.rowNumber} · Mesa ${incident.tableNumber}',
+                    'Fila ${incident.columnNumber} · Mesa ${incident.tableNumber}',
                   ),
                   const SizedBox(height: 18),
                   Card(
@@ -189,6 +217,43 @@ class IncidentDetailView extends StatelessWidget {
                           const SizedBox(height: 10),
                           StatusBadge.forComponent(context, componentStatus),
                           const SizedBox(height: 12),
+                          if (incident.escalatedToAdministrator)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                'Revisión solicitada al administrador',
+                              ),
+                            ),
+                          if (componentStatus != ComponentStatus.quarantined &&
+                              !incident.escalatedToAdministrator &&
+                              incident.status != IncidentStatus.closed &&
+                              incident.status != IncidentStatus.resolved)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final reason = await requestMaintenanceReason(
+                                  context,
+                                  title: 'Escalar al administrador',
+                                  message: 'Describe por qué no fue posible reparar el componente.',
+                                  action: 'Enviar solicitud',
+                                );
+                                if (reason == null) return;
+                                try {
+                                  await incidentController
+                                      .escalateToAdministrator(
+                                        incident,
+                                        reason: reason,
+                                      );
+                                } catch (error) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('$error')),
+                                    );
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.forward_to_inbox_outlined),
+                              label: const Text('Escalar al administrador'),
+                            ),
                           OutlinedButton.icon(
                             onPressed: () => _setDeviceStatus(
                               context,
@@ -196,14 +261,14 @@ class IncidentDetailView extends StatelessWidget {
                               componentStatus,
                             ),
                             icon: Icon(
-                              componentStatus == ComponentStatus.outOfService
+                              componentStatus == ComponentStatus.quarantined
                                   ? Icons.restart_alt
                                   : Icons.block_outlined,
                             ),
                             label: Text(
-                              componentStatus == ComponentStatus.outOfService
+                              componentStatus == ComponentStatus.quarantined
                                   ? 'Reactivar componente'
-                                  : 'Marcar fuera de servicio',
+                                  : 'Poner en cuarentena',
                             ),
                           ),
                         ],
@@ -232,15 +297,29 @@ class IncidentDetailView extends StatelessWidget {
                               incident.status != IncidentStatus.closed)
                             FilledButton.icon(
                               onPressed: () async {
-                                await incidentController.assignToDemoTechnician(
-                                  incident,
-                                );
+                                try {
+                                  await incidentController.assignToCurrentUser(
+                                    incident,
+                                  );
+                                } catch (error) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'No se pudo asignar: $error',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
                               },
                               icon: const Icon(Icons.person_add_alt_1),
                               label: const Text('Asignarme esta incidencia'),
                             ),
                           DropdownButtonFormField<IncidentStatus>(
+                            key: ValueKey(incident.status),
                             initialValue: incident.status,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Estado de la incidencia',
                             ),
@@ -281,8 +360,7 @@ class IncidentDetailView extends StatelessWidget {
                     ),
                   const SizedBox(height: 16),
                   Text(
-                    'Los cambios mostrados son locales a esta demostración; '
-                    'aún no se sincronizan entre dispositivos.',
+                    'El historial registra las acciones del personal de soporte.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
